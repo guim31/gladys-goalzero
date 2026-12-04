@@ -12,10 +12,10 @@
 // Yeti), with a 10 s timeout.
 // -----------------------------------------------------------------------------
 
-/** Why a request failed: `network` (no answer), `invalid` (not a Yeti). */
+/** Why a request failed: `network` (no answer), `invalid` (not a Yeti), `busy` (command dropped). */
 export class YetiError extends Error {
   /**
-   * @param {'network' | 'invalid'} kind
+   * @param {'network' | 'invalid' | 'busy'} kind
    * @param {string} message
    */
   constructor(kind, message) {
@@ -131,7 +131,7 @@ export function createYetiClient(host, { fetch: fetchImpl = fetch, timeoutMs = T
         const left = deadline === undefined ? timeoutMs : deadline - Date.now();
         if (left <= 0) {
           // Waited too long behind other requests: whoever asked has given up.
-          throw new YetiError('network', `${host}: busy, command dropped`);
+          throw new YetiError('busy', `${host}: busy, command dropped`);
         }
         const data = await request('POST', '/state', payload, {
           lenient: true,
