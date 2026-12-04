@@ -115,7 +115,7 @@ appareil » de Gladys sur la fonctionnalité _Niveau de batterie_.
 - **Commande de port refusée** : cochez « Autoriser le pilotage des ports »
   dans la configuration.
 - **Un port se remet dans l'autre état** : le Yeti le refuse (batterie vide,
-  onduleur AC en surcharge) ; l'état affiché est celui que donne le Yeti.
+  onduleur AC en surcharge) ; la commande échoue et l'état affiché est celui que donne le Yeti.
 - Journaux détaillés : variable `LOG_LEVEL=debug` du conteneur.
 
 ## Limites

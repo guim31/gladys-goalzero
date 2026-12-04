@@ -106,7 +106,7 @@ _Battery level_ feature.
 - **The IP address changed**: enter the new one; the device stays the same.
 - **Port command refused**: tick "Allow port control" in the configuration.
 - **A port switches back**: the Yeti refuses it (empty battery, AC inverter
-  overloaded); the state shown is the one the Yeti reports.
+  overloaded); the command fails and the state shown is the one the Yeti reports.
 - Detailed logs: `LOG_LEVEL=debug` variable of the container.
 
 ## Limitations

@@ -112,8 +112,8 @@ der Funktion _Batteriestand_.
 - **Anschlussbefehl abgelehnt**: Aktiviere „Portsteuerung erlauben“ in der
   Konfiguration.
 - **Ein Anschluss springt zurück**: Der Yeti lehnt ab (Akku leer,
-  AC-Wechselrichter überlastet); angezeigt wird der Zustand, den der Yeti
-  meldet.
+  AC-Wechselrichter überlastet); der Befehl schlägt fehl und angezeigt wird der Zustand, den der
+  Yeti meldet.
 - Ausführliche Protokolle: Variable `LOG_LEVEL=debug` des Containers.
 
 ## Einschränkungen

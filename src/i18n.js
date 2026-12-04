@@ -121,11 +121,11 @@ export const MESSAGES = {
     de: 'Der Yeti hat den Befehl nicht ausgeführt ({reason}).',
     es: 'El Yeti no aplicó la orden ({reason}).',
   },
-  portsSet: {
-    en: 'Ports switched on {name}.',
-    fr: 'Ports commutés sur {name}.',
-    de: 'Anschlüsse an {name} geschaltet.',
-    es: 'Puertos conmutados en {name}.',
+  portRefused: {
+    en: 'The Yeti kept its state for: {ports} (empty battery or overload?).',
+    fr: "Le Yeti n'a pas changé l'état de : {ports} (batterie vide ou surcharge ?).",
+    de: 'Der Yeti hat den Zustand nicht geändert für: {ports} (Akku leer oder Überlast?).',
+    es: 'El Yeti no cambió el estado de: {ports} (¿batería vacía o sobrecarga?).',
   },
   initFailed: {
     en: 'The integration could not start: see its logs.',

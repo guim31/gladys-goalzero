@@ -45,6 +45,10 @@ const REARM_MARGIN = 5;
 const FULL_REARM_LEVEL = 95;
 
 const HEARTBEAT_MS = 6 * 60 * 60 * 1000;
+// The core waits 5 s for a command (widget buttons too), 30 s for the scene
+// action: past these, a queued command is dropped, never sent late.
+const SET_VALUE_DEADLINE_MS = 4_000;
+const SCENE_ACTION_DEADLINE_MS = 25_000;
 
 /**
  * A failure shown in red by Gladys, in the four languages: the SDK sends
@@ -121,7 +125,12 @@ export function createApp(gladys, options = {}) {
         const sysinfo = firstTime || identify ? await entry.client.sysinfo() : null;
         const state = await entry.client.state();
         if (sysinfo) {
-          entry.identity = parseIdentity(sysinfo, state);
+          const identity = parseIdentity(sysinfo, state);
+          if (!identity.id) {
+            // Neither a MAC address nor a name: no stable id, not usable.
+            throw new YetiError('invalid', `${entry.host}: no MAC address nor name`);
+          }
+          entry.identity = identity;
         }
         const previous = entry.reading;
         entry.reading = parseState(state);
@@ -161,10 +170,38 @@ export function createApp(gladys, options = {}) {
   const isCreated = (entry, created = createdIds()) =>
     Boolean(entry.identity) && created.has(idsOf(gladys, entry.identity.id).device);
 
+  /**
+   * The same Yeti entered under two addresses (IP and host name): only the
+   * first address counts, the other is ignored with one warning.
+   */
+  function isDuplicate(entry) {
+    if (!entry.identity) {
+      return false;
+    }
+    for (const other of yetis.values()) {
+      if (other === entry) {
+        issues.ok(`duplicate:${entry.host}`, `${entry.host} is no longer a duplicate`);
+        return false;
+      }
+      if (other.identity?.id === entry.identity.id) {
+        issues.fail(
+          `duplicate:${entry.host}`,
+          `${entry.host} is the same Yeti as ${other.host}: address ignored`,
+        );
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** The entry of a device external id (a Yeti read since the start). */
   function entryOfDevice(externalId) {
     for (const entry of yetis.values()) {
-      if (entry.identity && idsOf(gladys, entry.identity.id).device === externalId) {
+      if (
+        entry.identity &&
+        idsOf(gladys, entry.identity.id).device === externalId &&
+        !isDuplicate(entry)
+      ) {
         return entry;
       }
     }
@@ -182,7 +219,7 @@ export function createApp(gladys, options = {}) {
 
   async function publishDevices() {
     const devices = [...yetis.values()]
-      .filter((entry) => entry.identity && entry.reading)
+      .filter((entry) => entry.identity && entry.reading && !isDuplicate(entry))
       .map((entry) => buildDevice(gladys, entry, lang()));
     await gladys.publishDiscoveredDevices(devices);
     return devices;
@@ -253,12 +290,13 @@ export function createApp(gladys, options = {}) {
       }
     }
     // Full: at 100 %, or the charge stops at 99 % with the input still there
-    // (some firmwares never show 100).
+    // (some firmwares never show 100; 0.7.x has no inputDetected: input power).
     const full =
       level >= 100 ||
       (previous.charging === 1 &&
         reading.charging === 0 &&
-        reading.inputDetected === 1 &&
+        (reading.inputDetected === 1 ||
+          (reading.inputDetected === undefined && (reading.inputW ?? 0) > 0)) &&
         level >= 99);
     if (!entry.fullFired && full) {
       entry.fullFired = true;
@@ -311,7 +349,11 @@ export function createApp(gladys, options = {}) {
       const created = createdIds();
       for (const entry of yetis.values()) {
         // A Yeti not added to Gladys is not read again once found.
-        if (entry.identity && !isCreated(entry, created)) {
+        if (entry.identity && (!isCreated(entry, created) || isDuplicate(entry))) {
+          continue;
+        }
+        // Read less than half a period ago (core onPoll, a command): skipped.
+        if (entry.identity && now() - entry.readAt < POLL_MS / 2) {
           continue;
         }
         try {
@@ -408,8 +450,10 @@ export function createApp(gladys, options = {}) {
    * Switch ports of a Yeti, then publish the state it answers.
    * @param {object | undefined} entry
    * @param {Record<string, 0 | 1>} wanted port key -> 0/1
+   * @param {number} deadlineMs past this delay (queue included), the command is
+   *   dropped rather than sent late: Gladys has already shown it failed
    */
-  async function setPorts(entry, wanted) {
+  async function setPorts(entry, wanted, deadlineMs) {
     if (!config.allow_control) {
       throw new ActionFailure(MESSAGES.controlDisabled);
     }
@@ -429,32 +473,53 @@ export function createApp(gladys, options = {}) {
     if (Object.keys(payload).length === 0) {
       throw new ActionFailure(MESSAGES.noPortChosen);
     }
+    const changes = Object.entries(wanted)
+      .map(([key, value]) => `${t(PORT_LABELS[key], 'en')} ${value ? 'on' : 'off'}`)
+      .join(', ');
     try {
-      const answered = await entry.client.setState(payload);
-      const previous = entry.reading;
+      const answered = await entry.client.setState(payload, { deadlineMs });
       if (answered) {
         entry.reading = parseState(answered);
         entry.readAt = now();
+        yetiAnswered(entry);
       } else {
         // No state in the answer: read it.
         await readYeti(entry);
       }
-      yetiAnswered(entry);
-      await fireEvents(entry, previous, entry.reading);
+      // No scene event from here: the next cycle evaluates the new reading
+      // (an action never fires a trigger by itself, no scene loop).
     } catch (err) {
       if (err instanceof YetiError) {
+        if (err.kind === 'network') {
+          yetiFailed(entry, err);
+          await updateConnectionStatus();
+        }
+        logger.info(`${describe(entry)}: ${changes} failed (${err.message})`);
         throw new ActionFailure(all(MESSAGES.commandFailed, { reason: err.message }));
       }
       throw err;
     }
-    const changes = Object.entries(wanted)
-      .map(([key, value]) => `${t(PORT_LABELS[key], 'en')} ${value ? 'on' : 'off'}`)
-      .join(', ');
-    logger.info(`${describe(entry)}: ${changes}`);
     if (isCreated(entry)) {
       await publishStates(entry);
     }
     gladys.requestWidgetRefresh(WIDGET_KEY);
+    // The Yeti answers its real state: a port it refused (empty battery,
+    // inverter overloaded) is not a success.
+    const refused = Object.keys(wanted).filter((key) => entry.reading.ports[key] !== wanted[key]);
+    if (refused.length > 0) {
+      logger.info(`${describe(entry)}: ${changes} refused by the Yeti`);
+      throw new ActionFailure(
+        all(MESSAGES.portRefused, {
+          ports: Object.fromEntries(
+            ['en', 'fr', 'de', 'es'].map((language) => [
+              language,
+              refused.map((key) => t(PORT_LABELS[key], language)).join(', '),
+            ]),
+          ),
+        }),
+      );
+    }
+    logger.info(`${describe(entry)}: ${changes}`);
   }
 
   // --- Handlers --------------------------------------------------------------
@@ -523,9 +588,10 @@ export function createApp(gladys, options = {}) {
       throw new Error(`No command for ${feature.external_id}`);
     }
     const entry = entryOfDevice(device.external_id);
-    logger.info(`Command: ${port.key} ${Number(value) ? 'on' : 'off'}`);
+    logger.debug(`Command: ${port.key} ${Number(value) ? 'on' : 'off'}`);
     try {
-      await setPorts(entry, { [port.key]: Number(value) ? 1 : 0 });
+      // The core waits 5 s for the answer of a command.
+      await setPorts(entry, { [port.key]: Number(value) ? 1 : 0 }, SET_VALUE_DEADLINE_MS);
     } catch (err) {
       if (err instanceof ActionFailure) {
         // Put the real state back on the switch, and say why in the
@@ -551,15 +617,18 @@ export function createApp(gladys, options = {}) {
     }
     const found = [];
     let lastError = null;
-    for (const host of valid) {
-      const entry = entryOf(host);
-      try {
-        await readYeti(entry, { identify: true });
-        found.push(`${entry.identity.model} (${host})`);
-      } catch (err) {
-        lastError = err;
-      }
-    }
+    // In parallel: different Yetis, and a dead one takes up to 10 s.
+    await Promise.all(
+      valid.map(async (host) => {
+        const entry = entryOf(host);
+        try {
+          await readYeti(entry, { identify: true });
+          found.push(`${entry.identity.model} (${host})`);
+        } catch (err) {
+          lastError = err;
+        }
+      }),
+    );
     await publishDevices();
     await updateConnectionStatus();
     if (found.length === 0) {
@@ -578,9 +647,9 @@ export function createApp(gladys, options = {}) {
         wanted[port.key] = choice === 'on' ? 1 : 0;
       }
     }
-    logger.info(`Scene action: set ports ${JSON.stringify(wanted)}`);
+    logger.debug(`Scene action: set ports ${JSON.stringify(wanted)}`);
     const entry = entryOfDevice(fields.device);
-    await setPorts(entry, wanted);
+    await setPorts(entry, wanted, SCENE_ACTION_DEADLINE_MS);
     return {};
   });
 
@@ -589,9 +658,10 @@ export function createApp(gladys, options = {}) {
     if (parseHosts(config.hosts).valid.length === 0) {
       return messageContent(WIDGET_TEXT.notConfigured, language4);
     }
-    const entry =
-      (settings.device && entryOfDevice(settings.device)) ??
-      [...yetis.values()].find((e) => e.identity && e.reading);
+    // A chosen Yeti that is gone (address removed) never shows another one.
+    const entry = settings.device
+      ? entryOfDevice(settings.device)
+      : [...yetis.values()].find((e) => e.identity && e.reading && !isDuplicate(e));
     if (!entry?.reading) {
       return messageContent(WIDGET_TEXT.noData, language4);
     }

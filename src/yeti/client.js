@@ -61,14 +61,19 @@ export function createYetiClient(host, { fetch: fetchImpl = fetch, timeoutMs = T
     return run;
   }
 
-  async function request(method, path, body, { lenient = false } = {}) {
+  async function request(
+    method,
+    path,
+    body,
+    { lenient = false, timeoutMs: limit = timeoutMs } = {},
+  ) {
     let response;
     try {
       response = await fetchImpl(`http://${host}${path}`, {
         method,
         headers: body === undefined ? { Accept: 'application/json' } : HEADERS,
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(limit),
       });
     } catch (err) {
       const reason =
@@ -120,10 +125,20 @@ export function createYetiClient(host, { fetch: fetchImpl = fetch, timeoutMs = T
      * @param {Record<string, 0 | 1>} payload
      * @returns {Promise<object | undefined>}
      */
-    setState: (payload) =>
-      serialized(async () => {
-        const data = await request('POST', '/state', payload, { lenient: true });
+    setState: (payload, { deadlineMs } = {}) => {
+      const deadline = deadlineMs === undefined ? undefined : Date.now() + deadlineMs;
+      return serialized(async () => {
+        const left = deadline === undefined ? timeoutMs : deadline - Date.now();
+        if (left <= 0) {
+          // Waited too long behind other requests: whoever asked has given up.
+          throw new YetiError('network', `${host}: busy, command dropped`);
+        }
+        const data = await request('POST', '/state', payload, {
+          lenient: true,
+          timeoutMs: Math.min(timeoutMs, left),
+        });
         return 'thingName' in data ? data : undefined;
-      }),
+      });
+    },
   };
 }

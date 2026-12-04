@@ -114,7 +114,7 @@ de Gladys sobre la función _Nivel de batería_.
 - **Orden de puerto rechazada**: active «Permitir el control de los puertos»
   en la configuración.
 - **Un puerto vuelve a su estado anterior**: el Yeti lo rechaza (batería
-  vacía, inversor AC sobrecargado); el estado mostrado es el que da el Yeti.
+  vacía, inversor AC sobrecargado); la orden falla y el estado mostrado es el que da el Yeti.
 - Registros detallados: variable `LOG_LEVEL=debug` del contenedor.
 
 ## Limitaciones

@@ -166,8 +166,10 @@ test('placeholders are filled in every language', () => {
     de: '1 Yeti gefunden: Yeti 1400 (192.0.2.10).',
     es: '1 Yeti encontrado(s): Yeti 1400 (192.0.2.10).',
   });
-  for (const key of ['unreachable', 'invalidHosts', 'commandFailed', 'portsSet']) {
-    for (const value of Object.values(all(MESSAGES[key], { reason: 'x', hosts: 'x', name: 'x' }))) {
+  for (const key of ['unreachable', 'invalidHosts', 'commandFailed', 'portRefused']) {
+    for (const value of Object.values(
+      all(MESSAGES[key], { reason: 'x', hosts: 'x', ports: 'x' }),
+    )) {
       assert.ok(!value.includes('{'), value);
     }
   }
