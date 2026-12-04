@@ -58,6 +58,8 @@ test('errors: nothing answers, not JSON, not a Yeti', async () => {
 });
 
 test('a timeout is a network error', async () => {
+  // AbortSignal.timeout does not keep Node 22 alive: a timer does.
+  const keepAlive = setTimeout(() => {}, 5_000);
   const client = createYetiClient('192.0.2.1', {
     timeoutMs: 10,
     fetch: (url, { signal }) =>
@@ -69,6 +71,7 @@ test('a timeout is a network error', async () => {
     client.state(),
     (err) => err.kind === 'network' && /no answer/.test(err.message),
   );
+  clearTimeout(keepAlive);
 });
 
 test('the parsing of the real answers', () => {
