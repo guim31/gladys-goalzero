@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
 ### Added
 
 - Goal Zero Yeti power stations with Wi-Fi (Yeti Lithium 1400 and 3000, X
@@ -24,3 +26,6 @@ the notes of the version's GitHub Release.
   button per port.
 - Feature names, messages and documentation in English, French, German and
   Spanish.
+
+[Unreleased]: https://github.com/guim31/gladys-goalzero/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-goalzero/releases/tag/v1.0.0
