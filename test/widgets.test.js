@@ -1,77 +1,105 @@
+// -----------------------------------------------------------------------------
+// The "Goal Zero Yeti" widget: within the core budget, localized, port
+// buttons bound to existing features and only when allowed.
+// -----------------------------------------------------------------------------
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
-import { normalizeConfig } from '../src/config.js';
+import { formatDuration } from '../src/widgets.js';
+import { createWorld, deviceId, featureId } from './helpers/world.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+const widget = async (world, settings = {}, language = 'fr') => {
+  const ack = await world.gladys.fake.widgetGet('yeti', { settings, language });
+  assert.equal(ack.success, true, JSON.stringify(ack.error));
+  assert.deepEqual(validateWidgetContent(ack.data.content), [], 'rendered exactly as sent');
+  return ack.data.content;
+};
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
-
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
-});
-
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
+test('battery gauge, powers, details; no button while port control is off', async () => {
+  const world = await createWorld({ models: ['3000'], addDevices: true });
   try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
+    const content = await widget(world, { device: deviceId(world) });
+    assert.deepEqual(
+      content.components.map((c) => c.type),
+      ['gauge', 'value', 'value', 'status'],
+    );
+    assert.equal(content.components[0].value, 69);
+    assert.deepEqual(
+      content.components[3].items.map((item) => [item.label, item.value]),
+      [
+        ['État', 'En charge'],
+        ['Plein dans', '11 h 21'],
+        ['Énergie restante', '2,070 Wh'],
+        ['Température', '30 °C'],
+      ],
     );
   } finally {
-    simulateLanSession(true);
+    await world.close();
   }
 });
 
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
-  );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
-  }
-});
+test('port buttons: bound to the features of the device, state told by the icon', async () => {
+  const world = await createWorld({ addDevices: true, config: { allow_control: true } });
+  try {
+    const content = await widget(world, { device: deviceId(world) }, 'de');
+    const buttons = content.components.filter((c) => c.type === 'button');
+    assert.deepEqual(
+      buttons.map((b) => [b.label, b.icon, b.device_feature, b.value]),
+      [
+        ['USB', 'circle', featureId(world, 'usb_port'), 1],
+        ['12 V', 'circle', featureId(world, 'v12_port'), 1],
+        ['AC', 'check-circle', featureId(world, 'ac_port'), 0],
+      ],
+    );
+    assert.ok(content.components.length <= 8);
+    const features = world.gladys.fake.devices[0].features.map((f) => f.external_id);
+    for (const button of buttons) {
+      assert.ok(features.includes(button.device_feature), button.device_feature);
+    }
 
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
+    const hidden = await widget(world, {
+      device: deviceId(world),
+      show_ports: false,
+      show_details: false,
     });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
+    assert.deepEqual(
+      hidden.components.map((c) => c.type),
+      ['gauge', 'value', 'value'],
+    );
+  } finally {
+    await world.close();
   }
 });
 
-test('an unknown widget action fails, so the user sees the error', async () => {
-  await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
-    /Unknown widget action/,
-  );
+test('no button for a Yeti not added to Gladys; "not answering" when it is off', async () => {
+  const world = await createWorld({ config: { allow_control: true } });
+  try {
+    let content = await widget(world, {}, 'en');
+    assert.equal(content.components.filter((c) => c.type === 'button').length, 0);
+    world.yeti.failure = 'refuse';
+    world.tick();
+    content = await widget(world, {}, 'en');
+    const status = content.components.find((c) => c.type === 'status');
+    assert.equal(status.items[0].value, 'Not answering');
+  } finally {
+    await world.close();
+  }
 });
 
-test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
+test('not configured: one sentence', async () => {
+  const world = await createWorld({ models: [] });
+  try {
+    const content = await widget(world, {}, 'es');
+    assert.match(content.components[0].text, /Introduzca la dirección/);
+  } finally {
+    await world.close();
+  }
+});
+
+test('durations stay short', () => {
+  assert.equal(formatDuration(5), '5 min');
+  assert.equal(formatDuration(60), '1 h');
+  assert.equal(formatDuration(95), '1 h 35');
+  assert.equal(formatDuration(3000), '2 d 2 h');
 });

@@ -30,6 +30,12 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores nothing in `/data` and holds no secret: the
+configuration only has the addresses of the Yetis. It talks to the Yetis in
+plain HTTP on the local network (port 80), the only API they offer, without
+authentication: anyone on that network can read a Yeti and switch its ports,
+with or without Gladys. Port control is off until the user turns it on.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the Goal Zero devices and firmware the integration talks to.

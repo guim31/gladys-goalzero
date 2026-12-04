@@ -1,0 +1,23 @@
+{
+  "thingName": "yeti6a7b8c9d0e1f",
+  "v12PortStatus": 1,
+  "usbPortStatus": 1,
+  "acPortStatus": 1,
+  "backlight": 1,
+  "app_online": 1,
+  "wattsIn": 245.3,
+  "ampsIn": 21.9,
+  "wattsOut": 161.3,
+  "ampsOut": 14.4,
+  "whOut": 3682,
+  "whStored": 2070,
+  "volts": 11.2,
+  "socPercent": 69,
+  "isCharging": 1,
+  "timeToEmptyFull": 681,
+  "temperature": 30,
+  "wifiStrength": -37,
+  "timestamp": 317529,
+  "firmwareVersion": "0.7.2",
+  "version": 2
+}

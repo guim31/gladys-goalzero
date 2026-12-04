@@ -1,177 +1,566 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Goal Zero Yeti",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Goal Zero Yeti power stations in Gladys, over the local Wi-Fi: battery, power, ports.",
+    "fr": "Les stations Goal Zero Yeti dans Gladys, en Wi-Fi local : batterie, puissances, ports.",
+    "de": "Goal Zero Yeti Powerstations in Gladys, über das lokale WLAN: Akku, Leistung, Anschlüsse.",
+    "es": "Estaciones Goal Zero Yeti en Gladys, por Wi-Fi local: batería, potencias, puertos."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-goalzero:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-goalzero/main/cover.png",
+  "categories": ["energy"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Goal Zero Yeti",
+        "fr": "Goal Zero Yeti",
+        "de": "Goal Zero Yeti",
+        "es": "Goal Zero Yeti"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "For the Wi-Fi Yetis (Lithium 1400 and 3000, X series): connect the Yeti to your Wi-Fi with the Goal Zero app, give it a fixed IP address in your router, then enter it below. Developed without the hardware: feedback welcome. Not affiliated with Goal Zero.",
+        "fr": "Pour les Yeti Wi-Fi (Lithium 1400 et 3000, série X) : connectez le Yeti à votre Wi-Fi avec l'appli Goal Zero, donnez-lui une adresse IP fixe dans votre box, puis saisissez-la ci-dessous. Développée sans le matériel : vos retours sont bienvenus. Sans lien avec Goal Zero.",
+        "de": "Für die WLAN-Yetis (Lithium 1400 und 3000, X-Serie): Verbinde den Yeti mit der Goal-Zero-App mit deinem WLAN, gib ihm im Router eine feste IP-Adresse und trage sie unten ein. Ohne die Hardware entwickelt: Rückmeldungen willkommen. Keine Verbindung zu Goal Zero.",
+        "es": "Para los Yeti Wi-Fi (Lithium 1400 y 3000, serie X): conecte el Yeti a su Wi-Fi con la aplicación Goal Zero, asígnele una dirección IP fija en su router e introdúzcala abajo. Desarrollada sin el hardware: sus comentarios son bienvenidos. Sin relación con Goal Zero."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-goalzero",
+          "label": {
+            "en": "Integration documentation",
+            "fr": "Documentation de l'intégration",
+            "de": "Dokumentation der Integration",
+            "es": "Documentación de la integración"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "hosts",
+      "type": "string",
+      "label": {
+        "en": "Yeti address",
+        "fr": "Adresse du Yeti",
+        "de": "Adresse des Yeti",
+        "es": "Dirección del Yeti"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "IP address or host name of the Yeti on your network. Several Yetis: separate them with commas.",
+        "fr": "Adresse IP ou nom d'hôte du Yeti sur votre réseau. Plusieurs Yeti : séparez-les par des virgules.",
+        "de": "IP-Adresse oder Hostname des Yeti in deinem Netz. Mehrere Yetis: durch Kommas trennen.",
+        "es": "Dirección IP o nombre de host del Yeti en su red. Varios Yeti: sepárelos con comas."
+      },
+      "placeholder": {
+        "en": "e.g. 192.168.1.50",
+        "fr": "ex. 192.168.1.50",
+        "de": "z. B. 192.168.1.50",
+        "es": "p. ej. 192.168.1.50"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
+      "key": "language",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "label": {
+        "en": "Language of the names",
+        "fr": "Langue des noms",
+        "de": "Sprache der Namen",
+        "es": "Idioma de los nombres"
+      },
+      "description": {
+        "en": "Language of the feature names and of the messages of the integration.",
+        "fr": "Langue des noms de fonctionnalités et des messages de l'intégration.",
+        "de": "Sprache der Funktionsnamen und der Meldungen der Integration.",
+        "es": "Idioma de los nombres de las funciones y de los mensajes de la integración."
+      },
       "required": false,
-      "default": "celsius",
+      "default": "fr",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "allow_control",
+      "type": "boolean",
+      "label": {
+        "en": "Allow port control",
+        "fr": "Autoriser le pilotage des ports",
+        "de": "Portsteuerung erlauben",
+        "es": "Permitir el control de los puertos"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Lets Gladys switch the USB, 12V and AC ports on and off. Off: Gladys only reads. Mind what is plugged in (fridge, medical device).",
+        "fr": "Permet à Gladys d'allumer et d'éteindre les ports USB, 12 V et AC. Décoché : Gladys ne fait que lire. Attention à ce qui est branché (frigo, appareil médical).",
+        "de": "Erlaubt Gladys, die USB-, 12-V- und AC-Anschlüsse ein- und auszuschalten. Aus: Gladys liest nur. Achte darauf, was angeschlossen ist (Kühlschrank, medizinisches Gerät).",
+        "es": "Permite a Gladys encender y apagar los puertos USB, 12 V y AC. Desactivado: Gladys solo lee. Tenga cuidado con lo que está conectado (nevera, aparato médico)."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": false
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 60
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "battery_low",
+      "label": {
+        "en": "Yeti battery low",
+        "fr": "Batterie du Yeti faible",
+        "de": "Yeti-Akku schwach",
+        "es": "Batería del Yeti baja"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The battery fell to a threshold. Fires once per discharge: again only after the battery went back 5 points above it.",
+        "fr": "La batterie est descendue à un seuil. Une fois par décharge : de nouveau seulement après être remontée 5 points au-dessus.",
+        "de": "Der Akku ist auf eine Schwelle gefallen. Einmal pro Entladung: erneut erst, wenn er wieder 5 Punkte darüber lag.",
+        "es": "La batería bajó a un umbral. Una vez por descarga: de nuevo solo después de volver a subir 5 puntos por encima."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Yeti",
+            "fr": "Yeti",
+            "de": "Yeti",
+            "es": "Yeti"
+          }
         },
         {
-          "key": "target",
+          "key": "threshold",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Threshold",
+            "fr": "Seuil",
+            "de": "Schwelle",
+            "es": "Umbral"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "5",
+              "label": {
+                "en": "5 %",
+                "fr": "5 %",
+                "de": "5 %",
+                "es": "5 %"
+              }
+            },
+            {
+              "value": "10",
+              "label": {
+                "en": "10 %",
+                "fr": "10 %",
+                "de": "10 %",
+                "es": "10 %"
+              }
+            },
+            {
+              "value": "15",
+              "label": {
+                "en": "15 %",
+                "fr": "15 %",
+                "de": "15 %",
+                "es": "15 %"
+              }
+            },
+            {
+              "value": "20",
+              "label": {
+                "en": "20 %",
+                "fr": "20 %",
+                "de": "20 %",
+                "es": "20 %"
+              }
+            },
+            {
+              "value": "25",
+              "label": {
+                "en": "25 %",
+                "fr": "25 %",
+                "de": "25 %",
+                "es": "25 %"
+              }
+            },
+            {
+              "value": "30",
+              "label": {
+                "en": "30 %",
+                "fr": "30 %",
+                "de": "30 %",
+                "es": "30 %"
+              }
+            },
+            {
+              "value": "40",
+              "label": {
+                "en": "40 %",
+                "fr": "40 %",
+                "de": "40 %",
+                "es": "40 %"
+              }
+            },
+            {
+              "value": "50",
+              "label": {
+                "en": "50 %",
+                "fr": "50 %",
+                "de": "50 %",
+                "es": "50 %"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "device_name",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Yeti name",
+            "fr": "Nom du Yeti",
+            "de": "Name des Yeti",
+            "es": "Nombre del Yeti"
+          }
+        },
+        {
+          "key": "battery_level",
+          "type": "number",
+          "label": {
+            "en": "Battery level (%)",
+            "fr": "Niveau de batterie (%)",
+            "de": "Batteriestand (%)",
+            "es": "Nivel de batería (%)"
+          }
+        },
+        {
+          "key": "threshold",
+          "type": "number",
+          "label": {
+            "en": "Threshold reached (%)",
+            "fr": "Seuil atteint (%)",
+            "de": "Erreichte Schwelle (%)",
+            "es": "Umbral alcanzado (%)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "charge_complete",
+      "label": {
+        "en": "Yeti charge complete",
+        "fr": "Charge du Yeti terminée",
+        "de": "Yeti-Ladung abgeschlossen",
+        "es": "Carga del Yeti completa"
+      },
+      "description": {
+        "en": "The battery is full. Fires once per charge: again only after the battery went under 95 %.",
+        "fr": "La batterie est pleine. Une fois par charge : de nouveau seulement après être redescendue sous 95 %.",
+        "de": "Der Akku ist voll. Einmal pro Ladung: erneut erst, wenn er unter 95 % gefallen ist.",
+        "es": "La batería está llena. Una vez por carga: de nuevo solo después de bajar del 95 %."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Yeti",
+            "fr": "Yeti",
+            "de": "Yeti",
+            "es": "Yeti"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "device_name",
+          "type": "string",
+          "label": {
+            "en": "Yeti name",
+            "fr": "Nom du Yeti",
+            "de": "Name des Yeti",
+            "es": "Nombre del Yeti"
+          }
+        },
+        {
+          "key": "battery_level",
+          "type": "number",
+          "label": {
+            "en": "Battery level (%)",
+            "fr": "Niveau de batterie (%)",
+            "de": "Batteriestand (%)",
+            "es": "Nivel de batería (%)"
+          }
+        },
+        {
+          "key": "energy_stored",
+          "type": "number",
+          "label": {
+            "en": "Energy remaining (Wh)",
+            "fr": "Énergie restante (Wh)",
+            "de": "Verbleibende Energie (Wh)",
+            "es": "Energía restante (Wh)"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "set_ports",
+      "label": {
+        "en": "Switch Yeti ports",
+        "fr": "Commuter les ports du Yeti",
+        "de": "Yeti-Anschlüsse schalten",
+        "es": "Conmutar los puertos del Yeti"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Several ports at once, in one command (“Allow port control” on). An empty port is left as it is.",
+        "fr": "Plusieurs ports d'un coup, en une commande (« Autoriser le pilotage des ports » coché). Un port vide reste tel quel.",
+        "de": "Mehrere Anschlüsse auf einmal, in einem Befehl („Portsteuerung erlauben“ an). Ein leerer Anschluss bleibt, wie er ist.",
+        "es": "Varios puertos a la vez, en una sola orden («Permitir el control de los puertos» activado). Un puerto vacío se queda como está."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Yeti",
+            "fr": "Yeti",
+            "de": "Yeti",
+            "es": "Yeti"
+          },
           "required": true
-        }
-      ],
-      "outputs": [
+        },
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "usb_port",
+          "type": "select",
+          "label": {
+            "en": "USB ports",
+            "fr": "Ports USB",
+            "de": "USB-Anschlüsse",
+            "es": "Puertos USB"
+          },
+          "description": {
+            "en": "Empty: unchanged.",
+            "fr": "Vide : inchangé.",
+            "de": "Leer: unverändert.",
+            "es": "Vacío: sin cambios."
+          },
+          "options": [
+            {
+              "value": "on",
+              "label": {
+                "en": "On",
+                "fr": "Allumé",
+                "de": "Ein",
+                "es": "Encendido"
+              }
+            },
+            {
+              "value": "off",
+              "label": {
+                "en": "Off",
+                "fr": "Éteint",
+                "de": "Aus",
+                "es": "Apagado"
+              }
+            }
+          ]
+        },
+        {
+          "key": "v12_port",
+          "type": "select",
+          "label": {
+            "en": "12V ports",
+            "fr": "Ports 12 V",
+            "de": "12-V-Anschlüsse",
+            "es": "Puertos 12 V"
+          },
+          "description": {
+            "en": "Empty: unchanged.",
+            "fr": "Vide : inchangé.",
+            "de": "Leer: unverändert.",
+            "es": "Vacío: sin cambios."
+          },
+          "options": [
+            {
+              "value": "on",
+              "label": {
+                "en": "On",
+                "fr": "Allumé",
+                "de": "Ein",
+                "es": "Encendido"
+              }
+            },
+            {
+              "value": "off",
+              "label": {
+                "en": "Off",
+                "fr": "Éteint",
+                "de": "Aus",
+                "es": "Apagado"
+              }
+            }
+          ]
+        },
+        {
+          "key": "ac_port",
+          "type": "select",
+          "label": {
+            "en": "AC outlets",
+            "fr": "Prises AC",
+            "de": "AC-Steckdosen",
+            "es": "Tomas AC"
+          },
+          "description": {
+            "en": "Empty: unchanged.",
+            "fr": "Vide : inchangé.",
+            "de": "Leer: unverändert.",
+            "es": "Vacío: sin cambios."
+          },
+          "options": [
+            {
+              "value": "on",
+              "label": {
+                "en": "On",
+                "fr": "Allumé",
+                "de": "Ein",
+                "es": "Encendido"
+              }
+            },
+            {
+              "value": "off",
+              "label": {
+                "en": "Off",
+                "fr": "Éteint",
+                "de": "Aus",
+                "es": "Apagado"
+              }
+            }
+          ]
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "yeti",
+      "label": {
+        "en": "Goal Zero Yeti",
+        "fr": "Goal Zero Yeti",
+        "de": "Goal Zero Yeti",
+        "es": "Goal Zero Yeti"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Battery, input and output power, time left and the ports of a Yeti.",
+        "fr": "Batterie, puissances d'entrée et de sortie, temps restant et ports d'un Yeti.",
+        "de": "Akku, Ein- und Ausgangsleistung, Restzeit und Anschlüsse eines Yeti.",
+        "es": "Batería, potencias de entrada y salida, tiempo restante y puertos de un Yeti."
+      },
+      "icon": "battery-charging",
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Yeti",
+            "fr": "Yeti",
+            "de": "Yeti",
+            "es": "Yeti"
+          }
+        },
+        {
+          "key": "show_details",
+          "type": "boolean",
+          "label": {
+            "en": "Show the details",
+            "fr": "Afficher le détail",
+            "de": "Details anzeigen",
+            "es": "Mostrar los detalles"
+          },
+          "description": {
+            "en": "State, time left, energy remaining, temperature.",
+            "fr": "État, temps restant, énergie restante, température.",
+            "de": "Zustand, Restzeit, Restenergie, Temperatur.",
+            "es": "Estado, tiempo restante, energía restante, temperatura."
+          },
+          "default": true
+        },
+        {
+          "key": "show_ports",
+          "type": "boolean",
+          "label": {
+            "en": "Show the port buttons",
+            "fr": "Afficher les boutons des ports",
+            "de": "Anschluss-Tasten anzeigen",
+            "es": "Mostrar los botones de los puertos"
+          },
+          "description": {
+            "en": "Only when port control is allowed and the Yeti is added to Gladys.",
+            "fr": "Seulement si le pilotage des ports est autorisé et le Yeti ajouté à Gladys.",
+            "de": "Nur wenn die Portsteuerung erlaubt und der Yeti zu Gladys hinzugefügt ist.",
+            "es": "Solo si el control de los puertos está permitido y el Yeti está añadido a Gladys."
+          },
+          "default": true
+        }
+      ]
     }
   ]
 }

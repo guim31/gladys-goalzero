@@ -1,61 +1,130 @@
-# Demo Devices Template
+# Goal Zero Yeti
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Follow your **Goal Zero Yeti** power stations in Gladys over your local
+Wi-Fi: battery level, energy remaining, input and output power, time to
+empty or full, temperature, and the state of the **USB, 12V and AC** ports.
+With the "Allow port control" option, Gladys can also switch the ports on and
+off, from the dashboard or in scenes.
 
-## What you get
+The integration talks to the Yeti directly on your network, like Home
+Assistant does: no Goal Zero account, no cloud.
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+> **Developed without the hardware**: it relies on real answers of the Yeti
+> published by the Home Assistant `goalzero` integration and by Nicholas
+> Andre. Feedback welcome. Independent integration. Not affiliated with Goal
+> Zero.
+
+## Overview
+
+- One Gladys device per Yeti, identified by its MAC address: changing its IP
+  address in the configuration keeps the device and its history.
+- The values are read every 30 seconds, and only the values that change are
+  sent to Gladys.
+- A dashboard widget shows the battery, the powers, the time left and, when
+  allowed, one button per port.
+- Two scene triggers (battery low, charge complete) and one scene action
+  (switch several ports at once).
+
+## Requirements
+
+- Gladys **5.1.0** or later.
+- A Yeti with Wi-Fi: Yeti Lithium **1400** and **3000** with the Wi-Fi
+  module, Yeti **X** series (1500X, 3000X, 6000X). The Yeti **300, 500 and
+  700** and the Yeti **PRO** use another protocol and are not supported.
+- The Yeti joined to your Wi-Fi with the Goal Zero app, on the same network
+  as Gladys. Give it a **fixed IP address** in your router (DHCP reservation).
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+1. Install the integration from **Integrations → Install from GitHub** with
+   the address `https://github.com/guim31/gladys-goalzero`.
+2. In the configuration, enter the **IP address** of the Yeti (for example
+   `192.168.1.50`). Several Yetis: separate the addresses with commas.
+3. Choose the **language of the names** of the features (French by default).
+4. Tick **Allow port control** only if Gladys should switch the ports. Mind
+   what is plugged in: a fridge or a medical device must not be cut by a
+   scene.
+5. Click **Test the connection**, then add the Yeti from the **Discovery**
+   tab.
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+## Devices
 
-## Actions
+| Feature               | Gladys type            | Note                                   |
+| --------------------- | ---------------------- | -------------------------------------- |
+| Battery level         | Battery storage, %     | capped at 100 %                        |
+| Energy remaining      | Battery storage, Wh    | energy left in the battery             |
+| Input power           | Power, W               | solar panels, wall charger, car        |
+| Output power          | Power, W               | everything plugged in                  |
+| Time to empty or full | Duration, minutes      | to full when charging, empty otherwise |
+| Temperature           | Device temperature, °C |                                        |
+| Charging              | Battery charging       |                                        |
+| Input detected        | Input                  | recent firmwares only                  |
+| USB ports, 12V, AC    | Switch                 | needs "Allow port control"             |
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+The time to empty or full has no value while nothing flows (the Yeti
+reports -1).
 
-## Scenes
+## Widget
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+The **Goal Zero Yeti** widget shows a Yeti: battery gauge, input and output
+power, then the state (charging or on battery), the time left, the energy
+remaining and the temperature. With port control allowed and the Yeti added
+to Gladys, one button per port switches it: a ticked circle means on. Two
+settings hide the details or the port buttons.
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+## Scene triggers and actions
 
-## Dashboard
+- **Yeti battery low**: the battery fell to a threshold (5 to 50 %). Fires
+  once per discharge: again only after the battery went back 5 points above
+  it. Information passed on: Yeti name, battery level, threshold reached.
+- **Yeti charge complete**: the battery reached 100 %, or the charge stopped
+  at 99 % with the input still connected. Fires once per charge, again after
+  going under 95 %. Information passed on: Yeti name, battery level, energy
+  remaining.
+- **Switch Yeti ports** (action): USB, 12V and AC on or off in one command;
+  an empty port is left as it is. Needs "Allow port control".
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+For other thresholds, use the "Device state change" trigger of Gladys on the
+_Battery level_ feature.
+
+## Scene examples
+
+- **Power cut**: "Yeti battery low" at 20 % → notification "Yeti at
+  {{triggerEvent.data.battery_level}} %, turn off what can wait".
+- **Save the battery**: "Yeti battery low" at 10 % → "Switch Yeti ports",
+  AC off.
+- **Solar charge done**: "Yeti charge complete" → notification, then switch
+  on the AC outlet that powers the water heater.
+- **Night**: at 11 pm → "Switch Yeti ports", USB off and 12V off.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- **"No Yeti answers"**: check that the Yeti is on, on the Wi-Fi (Wi-Fi light
+  on its screen) and at this address; open `http://<address>/state` in a
+  browser of the same network: it must show some JSON. The integration tries
+  again every 30 seconds.
+- **The IP address changed**: enter the new one; the device stays the same.
+- **Port command refused**: tick "Allow port control" in the configuration.
+- **A port switches back**: the Yeti refuses it (empty battery, AC inverter
+  overloaded); the state shown is the one the Yeti reports.
+- Detailed logs: `LOG_LEVEL=debug` variable of the container.
+
+## Limitations
+
+- **Developed without the hardware**: tested against real answers published
+  by Home Assistant and Nicholas Andre, not on a Yeti. Feedback welcome.
+- The local API of the Yeti is not documented by Goal Zero: a firmware update
+  can change it. It has no password: anyone on your network can read and
+  switch the ports, with or without Gladys.
+- One request at a time per Yeti, every 30 seconds, as Home Assistant does:
+  the small Wi-Fi module of the Yeti does not like more.
+- No automatic discovery on the network: the address is entered by hand.
+
+## Credits
+
+- The request format comes from the [`goalzero`](https://github.com/tkdrob/goalzero)
+  library by Robert Hillis (MIT) and the Home Assistant `goalzero`
+  integration (Apache-2.0), whose test answers are reused in the tests.
+- API description by [Nicholas Andre](https://blog.nicholasandre.com/goal-zero-yeti-local-wifi-rest-api/).
+- Goal Zero and Yeti are trademarks of their owner.
+  Not affiliated with Goal Zero.

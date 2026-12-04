@@ -31,16 +31,18 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
-src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+index.js                          SDK wiring only: src/app.js registers the handlers before connect()
+src/app.js                        the integration: discovery, 30 s timer, states, ports, triggers, actions, widget
+src/devices.js                    PURE: a Yeti -> Gladys device and states
+src/widgets.js                    PURE: the "yeti" dashboard widget
+src/i18n.js                       every text produced by the container, in en/fr/de/es
+src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults), normalization, addresses
+src/issues.js                     repeated failures logged once
+src/yeti/client.js                HTTP client of the local API (GET /sysinfo, GET/POST /state), serialized
+src/yeti/model.js                 PURE: Yeti answers -> plain values
+gladys-assistant-integration.json manifest: name, config_schema, actions, scenes, widget...
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (mandatory)
+test/                             node --test, fake Yetis (real HTTP on 127.0.0.1) + the SDK's fake Gladys
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -259,3 +261,27 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## Goal Zero Yeti (cette intégration)
+
+- **API locale** du Yeti (module Wi-Fi ESP32), HTTP port 80, sans authentification, non documentée par
+  Goal Zero : `GET /sysinfo` (nom, modèle, firmware, `macAddress`), `GET /state`, `POST /state`
+  `{ "acPortStatus": 1 }` qui répond le nouvel état. Mêmes requêtes que la bibliothèque Python
+  `goalzero` (Home Assistant). Une seule requête à la fois par Yeti (la bibliothèque a un sémaphore),
+  délai 10 s, lecture toutes les 30 s comme HA.
+- `timeToEmptyFull` est en **minutes**, vers plein en charge, vers vide sinon, **-1 quand rien ne
+  circule** : aucun état publié alors. `socPercent` peut valoir 101 : plafonné à 100. Le firmware 0.7.x
+  n'envoie pas `inputDetected` : pas de fonctionnalité dans ce cas.
+- Identité : la MAC de `/sysinfo` (repli : `thingName`), jamais l'adresse IP, qui sert de paramètre
+  `YETI_HOST` et peut changer.
+- Ports toujours publiés en commande (`read_only: false`) : `read_only` n'entre pas dans la signature de
+  structure du cœur (`featureSignature`), le basculer ne proposerait pas « Mettre à jour ». Le réglage
+  « Autoriser le pilotage des ports » est donc vérifié à la commande, et l'état réel est republié en
+  cas de refus.
+- Déclencheurs : les filtres de scène ne font qu'égalité et appartenance, d'où des seuils fixes
+  (`multi_select`) et une hystérésis tenue dans le conteneur (réarmement 5 points au-dessus, et sous
+  95 % pour « charge terminée »). Rien ne se déclenche au démarrage.
+- Boutons du widget liés aux fonctionnalités (`device_feature` + `value` = l'inverse de l'état) : ils
+  passent par `onSetValue`, donc seulement pour un Yeti ajouté à Gladys.
+- Les Yeti 300/500/700 récents et le Yeti PRO n'ont pas cette API (`/state` absent ou figé) : non pris
+  en charge.
