@@ -1,0 +1,7 @@
+{
+  "name": "yeti0a1b2c3d4e5f",
+  "model": "Yeti 1400",
+  "firmwareVersion": "1.5.7",
+  "macAddress": "0a1b2c3d4e5f",
+  "platform": "esp32"
+}

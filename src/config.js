@@ -1,45 +1,63 @@
 // -----------------------------------------------------------------------------
 // Integration configuration.
 //
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// Filled in by the user from the `config_schema` of the manifest; the SDK
+// fetches it (`gladys.getConfig()`) and notifies every change
+// (`onConfigUpdated`). This module only provides the defaults and normalizes
+// the received object, so the rest of the code never deals with `undefined`
+// or with a boolean typed as a string.
 // -----------------------------------------------------------------------------
 
+import { isValidHost } from './yeti/client.js';
+
+/** Languages of the feature names and of the texts the container produces. */
+export const LANGUAGES = ['en', 'fr', 'de', 'es'];
+
+/** At most this many Yetis: each one is read every 30 s. */
+export const MAX_HOSTS = 10;
+
 // Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
+// `config_schema` of the manifest (test/manifest.test.js checks it).
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+  hosts: '',
+  language: 'fr',
+  allow_control: false,
 };
 
 /**
- * Merge the user config with the defaults.
- * @param {Record<string, unknown>} raw config returned by the SDK
+ * Merge the user config with the defaults, and fix the types.
+ * @param {Record<string, unknown>} [raw] config returned by the SDK
  */
 export function normalizeConfig(raw = {}) {
   return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    hosts: String(raw.hosts ?? '').trim(),
+    language: LANGUAGES.includes(raw.language) ? raw.language : DEFAULT_CONFIG.language,
+    allow_control: raw.allow_control === true || raw.allow_control === 'true',
   };
+}
+
+/**
+ * The addresses of the `hosts` field: separated by commas, semicolons or
+ * spaces, `http://` and a trailing slash tolerated, duplicates removed.
+ * @param {string} hosts
+ * @returns {{ valid: string[], invalid: string[] }}
+ */
+export function parseHosts(hosts) {
+  const valid = [];
+  const invalid = [];
+  for (const part of String(hosts ?? '').split(/[\s,;]+/)) {
+    const host = part
+      .trim()
+      .replace(/^https?:\/\//i, '')
+      .replace(/\/+$/, '');
+    if (!host) {
+      continue;
+    }
+    if (!isValidHost(host)) {
+      invalid.push(host);
+    } else if (!valid.includes(host) && valid.length < MAX_HOSTS) {
+      valid.push(host);
+    }
+  }
+  return { valid, invalid };
 }
